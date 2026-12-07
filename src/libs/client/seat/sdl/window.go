@@ -51,7 +51,7 @@ func New(log *slog.Logger, title string, sz image.Point) (*Window, error) {
 		return nil, fmt.Errorf("cannot set OpenGL attribute: %w", err)
 	}
 
-	flags := sdl.WINDOW_RESIZABLE | sdl.WINDOW_OPENGL | sdl.WINDOW_HIGH_PIXEL_DENSITY
+	flags := sdl.WINDOW_RESIZABLE | sdl.WINDOW_OPENGL
 	if env.IsE2E() {
 		// E2E tests compare screenshots, so the size in pixels must not depend on the display scale
 		// and the window must not be resized by the window manager

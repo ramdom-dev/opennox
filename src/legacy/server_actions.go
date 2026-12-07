@@ -124,8 +124,8 @@ func Nox_xxx_netOnPacketRecvServ_51BAD0_net_sdecode_switch(_ ntype.PlayerInd, da
 			item = objectLookupByNetCode(id)
 		}
 		if item != nil {
-			// only readable objects (books) have the expected use data; the net code comes from the client
-			if item.ObjClass&0x40000 == 0 || item.UseData.Ptr == nil {
+			// only info books (spellbooks, ability books, lore scrolls) have the expected use data; the net code comes from the client
+			if item.ObjClass&0x100 == 0 || item.UseData.Ptr == nil {
 				return 4
 			}
 			out := []byte{226, 0, 0, 0}

@@ -39,6 +39,9 @@ func nox_xxx_netHandleCliPacket_43C860(_ netlib.StreamID, data []byte) int {
 	} else if op == netmsg.MSG_PING {
 		noxPerfmon.ping = time.Duration(binary.LittleEndian.Uint32(data[1:])) * time.Millisecond
 	} else if op >= netmsg.MSG_TIMESTAMP {
+		if op == netmsg.MSG_TIMESTAMP && !noxflags.HasGame(noxflags.GameHost) {
+			noxClient.arrivalOnHostFrame()
+		}
 		noxClient.nox_xxx_netOnPacketRecvCli48EA70(server.HostPlayerIndex, data)
 		if nox_client_isConnected() {
 			legacy.Sub_48D660()

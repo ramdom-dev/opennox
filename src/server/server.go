@@ -279,7 +279,19 @@ func (s *Server) SetRateLimit(fps int) {
 	if fps != 0 {
 		step = time.Second / time.Duration(fps)
 	}
-	s.rateNext = platform.Ticks() + step
+	now := platform.Ticks()
+	// follow a fixed schedule, so that waking up late doesn't push every next frame later
+	// (a joining client fell behind the host and had to skip frames); restart it if far behind
+	next := s.rateNext
+	if step == 0 || next == 0 || now-next > 2*step {
+		next = now
+	}
+	s.rateNext = min(next+step, now+step)
+}
+
+// ShiftRate moves the frame schedule set by SetRateLimit later by dt, or earlier if dt is negative.
+func (s *Server) ShiftRate(dt time.Duration) {
+	s.rateNext += dt
 }
 
 // RateUntil returns the time left until the next frame, according to SetRateLimit.

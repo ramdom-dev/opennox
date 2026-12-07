@@ -49,9 +49,11 @@ func init() {
 }
 
 type interpSaved struct {
-	dr  *client.Drawable
-	cur image.Point // real position
-	set image.Point // interpolated position
+	dr      *client.Drawable
+	cur     image.Point // real position
+	set     image.Point // interpolated position
+	prev    image.Point // real Field_8/9 before the shift
+	setPrev image.Point // Field_8/9 after the shift
 }
 
 type renderInterp struct {
@@ -208,7 +210,11 @@ func (c *Client) interpApply(vp *noxrender.Viewport) {
 		}
 		p := lerpPoint(prev, cur, t)
 		dr.PosVec = p
-		r.saved = append(r.saved, interpSaved{dr: dr, cur: cur, set: p})
+		off := p.Sub(cur)
+		setPrev := prev.Add(off)
+		dr.Field_8 = uint32(int32(setPrev.X))
+		dr.Field_9 = uint32(int32(setPrev.Y))
+		r.saved = append(r.saved, interpSaved{dr: dr, cur: cur, set: p, prev: prev, setPrev: setPrev})
 	})
 }
 
@@ -224,6 +230,10 @@ func (c *Client) interpRestore(vp *noxrender.Viewport) {
 		// the object might have been moved while drawing; keep the new position in this case
 		if s.dr.PosVec == s.set {
 			s.dr.PosVec = s.cur
+		}
+		if s.dr.Field_8 == uint32(int32(s.setPrev.X)) && s.dr.Field_9 == uint32(int32(s.setPrev.Y)) {
+			s.dr.Field_8 = uint32(int32(s.prev.X))
+			s.dr.Field_9 = uint32(int32(s.prev.Y))
 		}
 		s.dr = nil
 	}

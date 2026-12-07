@@ -52,12 +52,23 @@ func listen(log *log.Logger, addr netip.AddrPort) (*net.UDPConn, error) {
 	if err != nil {
 		return nil, err
 	}
+	enableRecvTime(l)
 	return l, nil
 }
 
 func readFrom(debug bool, log *log.Logger, pc net.PacketConn, buf []byte) (int, netip.AddrPort, error) {
-	n, src, err := pc.ReadFrom(buf)
-	ap := GetAddr(src)
+	var (
+		n   int
+		ap  netip.AddrPort
+		err error
+	)
+	if uc, ok := pc.(*net.UDPConn); ok {
+		n, ap, err = readUDP(uc, buf)
+	} else {
+		var src net.Addr
+		n, src, err = pc.ReadFrom(buf)
+		ap = GetAddr(src)
+	}
 	if err != nil {
 		Log.Println(err)
 		return n, ap, err
