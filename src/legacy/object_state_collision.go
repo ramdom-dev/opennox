@@ -24,6 +24,9 @@ func stateMonsterCollision(u, t *server.Object) unsafe.Pointer {
 	return nox_xxx_scriptCallByEventBlock_502490(unsafe.Pointer(&layout.As[server.MonsterUpdateData](u.UpdateData).ScriptCollision), t.CObj(), u.CObj(), 22)
 }
 func stateMimicCollision(u, t *server.Object) unsafe.Pointer {
+	if u.ObjFlags&0x8000 != 0 {
+		return stateMonsterCollision(u, t)
+	}
 	if t != nil && t.ObjFlags&0x8000 == 0 && t.ObjClass&6 != 0 && nox_xxx_unitIsEnemyTo_5330C0(asObjectC(u), asObjectC(t)) != 0 && !u.MonsterActionIsScheduled(15) {
 		if st := u.MonsterPushAction(43); st != nil {
 			st.SetArgs(GetServer().S().Frame())
