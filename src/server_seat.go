@@ -42,6 +42,14 @@ type renderInterp struct{}
 
 func (r *renderInterp) shiftCamera(d image.Point) {}
 
+func (r *renderInterp) tickDur() time.Duration {
+	rate := noxServer.TickRate()
+	if rate == 0 {
+		rate = 30
+	}
+	return time.Second / time.Duration(rate)
+}
+
 func (c *Client) waitAndRender(dt time.Duration) {
 	c.srv.LoopSleep(dt)
 }
