@@ -40,6 +40,9 @@ func newLobbyClient() *lobby.Client {
 func init() {
 	const backend = "lobby"
 	RegisterBackend(backend, func(ctx context.Context, log *slog.Logger, out chan<- Server) error {
+		if LobbyServer == "off" {
+			return nil // lobby disabled: LAN only
+		}
 		cli := newLobbyClient()
 		rooms, err := cli.ListGames(ctx)
 		if err != nil {
