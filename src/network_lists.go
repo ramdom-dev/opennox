@@ -234,10 +234,8 @@ func sub_4DF810(b1 []byte, b2 []byte) int {
 	f3 := binary.LittleEndian.Uint16(b2[3:])
 	f5 := binary.LittleEndian.Uint16(b2[5:])
 	f7 := binary.LittleEndian.Uint16(b2[7:])
-	f5 &= 0xFFFE
-	f7 &= 0xFFFE
-	binary.LittleEndian.PutUint16(b2[5:], f5)
-	binary.LittleEndian.PutUint16(b2[7:], f7)
+	// Send the exact position: the joiner uses it as its camera, and
+	// rounding to even pixels made the view judder while moving.
 	v4 := sub_57B930(netPlayerPlus16, f1, f3, noxServer.Frame())
 	b1[0] = v4
 	off := 1
