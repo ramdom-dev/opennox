@@ -26,11 +26,16 @@ const (
 )
 
 const (
-	configVideoUIScale = "video.ui_scale"
+	configVideoUIScale     = "video.ui_scale"
+	configVideoCursorScale = "video.cursor_scale"
 
 	videoUIScaleMin = 100
 	videoUIScaleDef = 100
 	videoUIScaleMax = 400
+
+	videoCursorScaleMin = 25
+	videoCursorScaleDef = 100
+	videoCursorScaleMax = 400
 )
 
 var (
@@ -52,8 +57,9 @@ var (
 		{2560, 1440},
 		{3840, 2160},
 	}
-	noxVideoGamma   = float32(gammaDef)
-	noxVideoUIScale = videoUIScaleDef
+	noxVideoGamma       = float32(gammaDef)
+	noxVideoUIScale     = videoUIScaleDef
+	noxVideoCursorScale = videoCursorScaleDef
 
 	nox_video_cutSize = 100
 
@@ -63,8 +69,31 @@ var (
 
 func init() {
 	viper.SetDefault(configVideoUIScale, videoUIScaleDef)
+	viper.SetDefault(configVideoCursorScale, videoCursorScaleDef)
 	registerOnConfigRead(func() {
 		videoSetUIScale(viper.GetInt(configVideoUIScale))
+		videoSetCursorScale(viper.GetInt(configVideoCursorScale))
+		viper.Set(configVideoCursorScale, videoGetCursorScale())
+	})
+	noxConsole.Register(&console.Command{
+		Token: "cursor_scale",
+		Help:  "cursor_scale [percent]: get or set cursor size in percent (25-400)",
+		Flags: console.ClientServer | console.NoDedicated,
+		Func: func(ctx context.Context, c *console.Console, tokens []string) bool {
+			if len(tokens) == 0 {
+				c.Printf(console.ColorLightYellow, "cursor_scale = %d%%", videoGetCursorScale())
+				return true
+			} else if len(tokens) > 1 {
+				return false
+			}
+			v, err := strconv.Atoi(strings.TrimSuffix(tokens[0], "%"))
+			if err != nil {
+				return false
+			}
+			videoSetCursorScaleOpts(v)
+			c.Printf(console.ColorLightYellow, "cursor_scale = %d%%", videoGetCursorScale())
+			return true
+		},
 	})
 	noxConsole.Register(&console.Command{
 		Token: "ui_scale",
@@ -270,6 +299,31 @@ func videoSetUIScale(perc int) {
 func videoSetUIScaleOpts(perc int) {
 	videoSetUIScale(perc)
 	viper.Set(configVideoUIScale, videoGetUIScale())
+	writeConfigLater()
+}
+
+// videoGetCursorScale returns the system cursor size in percent.
+func videoGetCursorScale() int {
+	return noxVideoCursorScale
+}
+
+// videoSetCursorScale sets the system cursor size in percent (25-400).
+func videoSetCursorScale(perc int) {
+	if perc < videoCursorScaleMin {
+		perc = videoCursorScaleMin
+	} else if perc > videoCursorScaleMax {
+		perc = videoCursorScaleMax
+	}
+	if noxVideoCursorScale == perc {
+		return
+	}
+	videoLog.Printf("cursor scale: %d%%", perc)
+	noxVideoCursorScale = perc
+}
+
+func videoSetCursorScaleOpts(perc int) {
+	videoSetCursorScale(perc)
+	viper.Set(configVideoCursorScale, videoGetCursorScale())
 	writeConfigLater()
 }
 

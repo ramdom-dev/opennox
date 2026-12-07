@@ -116,22 +116,24 @@ func (c *Client) drawCursorImage(img *noxrender.Image, pos image.Point) {
 	st.hasWant = true
 }
 
-// sysCursorScale returns the scale of the cursor image, so that it has the same size as the cursor drawn by the game.
+// sysCursorScale returns the scale of the cursor image, so that it has the same size as the cursor drawn by the game,
+// multiplied by video.cursor_scale. The user scale can shrink the cursor below 1x.
+//
+// The base is the ratio of the presented view (window pixels) to the game's world resolution.
+// With UI scale, that world resolution is uiScaleState.worldSize; without it, it is the pixel buffer size.
+// This keeps the on-screen cursor the same at any UI scale. Zoom alone may allocate a world buffer,
+// but it does not change worldSize, so the cursor stays sized to the game resolution.
 func (c *Client) sysCursorScale() float64 {
-	if uiScaleState.worldSize != (image.Point{}) {
-		// with UI scaling the game draws the cursor at the screen resolution
-		// (zoom alone also allocates a world buffer, but the cursor is still drawn at the game resolution)
-		return 1
-	}
+	scale := 1.0
 	view := c.sysCursor.view
-	if noxPixBuffer.img == nil || view.Empty() {
-		return 1
+	sz := uiScaleState.worldSize
+	if sz == (image.Point{}) && noxPixBuffer.img != nil {
+		sz = noxPixBuffer.img.Size()
 	}
-	sz := noxPixBuffer.img.Size()
-	if sz.X <= 0 || sz.Y <= 0 {
-		return 1
+	if sz.X > 0 && sz.Y > 0 && !view.Empty() {
+		scale = max(1, min(float64(view.Dx())/float64(sz.X), float64(view.Dy())/float64(sz.Y)))
 	}
-	return max(1, min(float64(view.Dx())/float64(sz.X), float64(view.Dy())/float64(sz.Y)))
+	return scale * float64(videoGetCursorScale()) / 100
 }
 
 // updateSysCursor shows the cursor recorded for the frame. It must be called when the frame is presented.
