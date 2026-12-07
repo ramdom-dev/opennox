@@ -129,7 +129,7 @@ func (c *Client) OnClientPacketOpSub(pli ntype.PlayerInd, op netmsg.Op, data []b
 		if err != nil {
 			return 0, false, err
 		}
-		c.Server.NetXfer.Handle(server.XferConn{Conn: c.Conn}, c.Server.FrameTS(), p.Msg)
+		c.Server.NetXfer.Handle(server.XferConn{Conn: c.Conn.Conn}, c.Server.FrameTS(), p.Msg)
 		return 1 + n, true, nil
 	}
 	return 0, false, nil
