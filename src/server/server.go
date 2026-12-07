@@ -289,6 +289,11 @@ func (s *Server) SetRateLimit(fps int) {
 	s.rateNext = min(next+step, now+step)
 }
 
+// ShiftRate moves the frame schedule set by SetRateLimit later by dt, or earlier if dt is negative.
+func (s *Server) ShiftRate(dt time.Duration) {
+	s.rateNext += dt
+}
+
 // RateUntil returns the time left until the next frame, according to SetRateLimit.
 func (s *Server) RateUntil() time.Duration {
 	return s.rateNext - platform.Ticks()
