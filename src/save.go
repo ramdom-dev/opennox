@@ -502,6 +502,7 @@ func loadCoopGame(name string) bool {
 	s.Objs.ResetObjectScriptIDs()
 	nox_xxx_gameSetSwitchSolo_4DB220(1)
 	nox_xxx_gameSetNoMPFlag_4DB230(1)
+	s.resetStatMult() // before the player is read, so its max HP/mana use x1
 	if legacy.Nox_xxx_cliPlrInfoLoadFromFile_41A2E0(path, server.HostPlayerIndex) == 0 {
 		return false
 	}

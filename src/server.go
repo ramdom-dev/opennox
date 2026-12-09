@@ -1021,6 +1021,18 @@ func nox_xxx_mapGetTypeMB_4CFFA0(a1 unsafe.Pointer) noxflags.GameFlag {
 	return nox_mapToGameFlags(int(val))
 }
 
+// resetStatMult sets the class stat multipliers back to 1 and recalculates the
+// class stats. Quest mode multiplies health/mana by 3 and only restores the old
+// multipliers when leaving quest as host, so they can leak into a later solo/co-op
+// game. Players are not recomputed here, because recomputing refills HP/mana.
+func (s *Server) resetStatMult() {
+	one := server.ClassStats{Health: 1, Mana: 1, Strength: 1, Speed: 1}
+	s.Players.Mult.Warrior = one
+	s.Players.Mult.Wizard = one
+	s.Players.Mult.Conjurer = one
+	s.CalcClassStats()
+}
+
 func (s *Server) nox_xxx_mapReadSetFlags_4CF990() {
 	stt := getCurrentSettings2()
 	if noxflags.HasGame(noxflags.GameModeElimination) && (memmap.Int32(0x973F18, 3800) < 0 || (stt.Field52&0x400 == 0)) {
@@ -1053,15 +1065,7 @@ func (s *Server) nox_xxx_mapReadSetFlags_4CF990() {
 		noxflags.UnsetGame(noxflags.GameModeMask)
 		s.createCoopTeam()
 		noxflags.SetGame(noxflags.GameModeCoop)
-		// Quest mode multiplies health/mana by 3 and only restores the old multipliers
-		// when leaving quest as host, so they can leak into a later solo/co-op game.
-		// Reset them to 1 here. Players are not recomputed: a loaded solo player is
-		// read from its save before this runs, and recomputing would refill HP/mana.
-		one := server.ClassStats{Health: 1, Mana: 1, Strength: 1, Speed: 1}
-		s.Players.Mult.Warrior = one
-		s.Players.Mult.Wizard = one
-		s.Players.Mult.Conjurer = one
-		s.CalcClassStats()
+		s.resetStatMult()
 	} else if vv&2 != 0 {
 		gameLog.Println("setting quest mode")
 		isChat := noxflags.HasGame(noxflags.GameModeChat)
