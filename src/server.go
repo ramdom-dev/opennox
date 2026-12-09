@@ -1040,7 +1040,16 @@ func (s *Server) nox_xxx_mapReadSetFlags_4CF990() {
 	}
 	legacy.Sub_455C10()
 	legacy.Sub_456050()
-	if noxflags.HasGame(noxflags.GameModeQuest) && memmap.Int32(0x973F18, 3800) < 0 {
+	// Quest lobby/chat map: the quest flag is still set here, but gets cleared below.
+	questLobby := noxflags.HasGame(noxflags.GameModeQuest) && memmap.Int32(0x973F18, 3800) < 0
+	// Once the mode is decided: reset quest x3 multipliers on any non-quest map
+	// (solo/co-op, arena, other multiplayer). Never on a quest map or quest lobby.
+	defer func() {
+		if !questLobby && !noxflags.HasGame(noxflags.GameModeQuest) {
+			s.resetStatMult()
+		}
+	}()
+	if questLobby {
 		s.sub_4D6B10(true)
 		s.TeamsRemoveActive(true)
 	}
@@ -1065,7 +1074,6 @@ func (s *Server) nox_xxx_mapReadSetFlags_4CF990() {
 		noxflags.UnsetGame(noxflags.GameModeMask)
 		s.createCoopTeam()
 		noxflags.SetGame(noxflags.GameModeCoop)
-		s.resetStatMult()
 	} else if vv&2 != 0 {
 		gameLog.Println("setting quest mode")
 		isChat := noxflags.HasGame(noxflags.GameModeChat)
