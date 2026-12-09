@@ -1053,6 +1053,15 @@ func (s *Server) nox_xxx_mapReadSetFlags_4CF990() {
 		noxflags.UnsetGame(noxflags.GameModeMask)
 		s.createCoopTeam()
 		noxflags.SetGame(noxflags.GameModeCoop)
+		// Quest mode multiplies health/mana by 3 and only restores the old multipliers
+		// when leaving quest as host, so they can leak into a later solo/co-op game.
+		// Reset them to 1 here. Players are not recomputed: a loaded solo player is
+		// read from its save before this runs, and recomputing would refill HP/mana.
+		one := server.ClassStats{Health: 1, Mana: 1, Strength: 1, Speed: 1}
+		s.Players.Mult.Warrior = one
+		s.Players.Mult.Wizard = one
+		s.Players.Mult.Conjurer = one
+		s.CalcClassStats()
 	} else if vv&2 != 0 {
 		gameLog.Println("setting quest mode")
 		isChat := noxflags.HasGame(noxflags.GameModeChat)
