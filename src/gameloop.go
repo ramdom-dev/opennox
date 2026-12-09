@@ -1008,13 +1008,12 @@ func nox_client_quit_4460C0() {
 			legacy.Nox_xxx_netSavePlayer_41CE00()
 			sub_4460A0(1)
 		}
+		// Leaving a quest, as host or joiner: drop the quest x3 health/mana multipliers.
+		// Runs after the quest character save/send above. Uses x1, not LoadStats2,
+		// because a joiner never saved the old multipliers (Mult2 starts at 0).
+		noxServer.resetStatMult()
 	} else {
 		nox_xxx_serverIsClosing_825764 = true
-		if noxflags.HasGame(noxflags.GameModeQuest) {
-			if noxflags.HasGame(noxflags.GameHost) {
-				noxServer.sub_4D6B10(false)
-			}
-		}
 	}
 }
 
