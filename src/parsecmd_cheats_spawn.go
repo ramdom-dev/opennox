@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/brutusmcforce/opennox/legacy"
+	"github.com/brutusmcforce/opennox/server"
 )
 
 // spawnArgs is the parsed form of the arguments after "cheat spawn".
@@ -101,4 +104,51 @@ func parseSpawnArgs(tokens []string) (spawnArgs, error) {
 	}
 
 	return args, nil
+}
+
+// resolveSpawnMods turns the parser's modifier names into live modifier
+// descriptors. Unspecified slots stay nil.
+func resolveSpawnMods(names [4]string) ([4]*server.ModifierEff, error) {
+	var mods [4]*server.ModifierEff
+	for i, name := range names {
+		if name == "" {
+			continue
+		}
+		id := noxServer.Modif.Nox_xxx_modifGetIdByName413290(name)
+		m := noxServer.Modif.Nox_xxx_modifGetDescById413330(id)
+		if m == nil {
+			return mods, fmt.Errorf("unknown modifier %q", name)
+		}
+		mods[i] = m
+	}
+	return mods, nil
+}
+
+func modsRequested(mods [4]*server.ModifierEff) bool {
+	return mods[0] != nil || mods[1] != nil || mods[2] != nil || mods[3] != nil
+}
+
+func applySpawnMods(obj *server.Object, mods [4]*server.ModifierEff) error {
+	if obj == nil {
+		return nil
+	}
+	if !modsRequested(mods) {
+		return nil
+	}
+	if !obj.Class().HasAny(itemClasses) || obj.InitData == nil {
+		return fmt.Errorf("item %q does not support modifiers", obj.String())
+	}
+
+	// Preserve the item's default modifiers (some special items set defaults
+	// in their create callback) and override only the requested slots.
+	attrs := *obj.InitDataModifier()
+	for i, m := range mods {
+		if m != nil {
+			attrs.Modifiers[i] = m
+		}
+	}
+
+	// This applies the attributes and sends the change to clients.
+	legacy.Nox_xxx_modifSetItemAttrs_4E4990(obj, &attrs)
+	return nil
 }

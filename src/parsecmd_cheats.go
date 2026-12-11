@@ -569,32 +569,48 @@ func noxCheatTpTo(ctx context.Context, c *console.Console, tokens []string) bool
 
 func noxCheatSpawn(ctx context.Context, c *console.Console, tokens []string) bool {
 	s := noxServer
-	cnt := 1
-	switch len(tokens) {
-	default:
-		c.Print(console.ColorLightRed, "expected an object name")
+
+	args, err := parseSpawnArgs(tokens)
+	if err != nil {
+		c.Printf(console.ColorLightRed, "%v", err)
 		return false
-	case 2:
-		var err error
-		cnt, err = strconv.Atoi(tokens[1])
-		if err != nil {
-			c.Printf(console.ColorLightRed, "%s must be an integer", tokens[1])
-			return true
-		}
-	case 1:
 	}
-	typ := s.Types.ByID(tokens[0])
+
+	typ := s.Types.ByID(args.Type)
 	if typ == nil {
-		c.Printf(console.ColorLightRed, "unknown object: %q", tokens[0])
+		c.Printf(console.ColorLightRed, "unknown object: %q", args.Type)
 		return true
 	}
+
+	mods, err := resolveSpawnMods(args.Mods)
+	if err != nil {
+		c.Printf(console.ColorLightRed, "%v", err)
+		return true
+	}
+
+	// If modifiers were requested, validate the type before spawning anything,
+	// so an unsupported item is not created without its modifiers.
+	if modsRequested(mods) {
+		if !typ.Class().HasAny(itemClasses) || typ.InitDataSize == 0 {
+			c.Printf(console.ColorLightRed, "item %q does not support modifiers", typ.ID())
+			return true
+		}
+	}
+
 	host := cheatHost(c)
 	if host == nil {
 		return true
 	}
 	pos := host.Pos()
-	for i := 0; i < cnt; i++ {
-		s.createObject(typ, pos)
+	for i := 0; i < args.Count; i++ {
+		obj := s.createObject(typ, pos)
+		if obj == nil {
+			continue
+		}
+		if err := applySpawnMods(obj, mods); err != nil {
+			c.Printf(console.ColorLightRed, "%v", err)
+			continue
+		}
 	}
 	c.Printf(console.ColorLightYellow, "created %q at (%d, %d)", typ.ID(), int(pos.X), int(pos.Y))
 	return true
