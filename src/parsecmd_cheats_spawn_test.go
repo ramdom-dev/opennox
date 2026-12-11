@@ -3,6 +3,8 @@ package opennox
 import (
 	"strings"
 	"testing"
+
+	"github.com/brutusmcforce/opennox/server"
 )
 
 func TestParseSpawnArgs(t *testing.T) {
@@ -50,17 +52,17 @@ func TestParseSpawnArgs(t *testing.T) {
 		{
 			name:   "material",
 			tokens: []string{"GreatSword", "material=Material7"},
-			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"Material7", "", "", ""}},
+			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"", "Material7", "", ""}},
 		},
 		{
 			name:   "quality",
 			tokens: []string{"GreatSword", "quality=ArmorQuality1"},
-			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"", "ArmorQuality1", "", ""}},
+			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"ArmorQuality1", "", "", ""}},
 		},
 		{
 			name:   "effectiveness alias",
 			tokens: []string{"GreatSword", "effectiveness=ArmorQuality1"},
-			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"", "ArmorQuality1", "", ""}},
+			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"ArmorQuality1", "", "", ""}},
 		},
 		{
 			name:   "enchantments",
@@ -70,22 +72,22 @@ func TestParseSpawnArgs(t *testing.T) {
 		{
 			name:   "count and options in any order",
 			tokens: []string{"GreatSword", "2", "enchant1=Replenishment1", "material=Material7"},
-			want:   spawnArgs{Type: "GreatSword", Count: 2, Mods: [4]string{"Material7", "", "Replenishment1", ""}},
+			want:   spawnArgs{Type: "GreatSword", Count: 2, Mods: [4]string{"", "Material7", "Replenishment1", ""}},
 		},
 		{
 			name:   "key count after options",
 			tokens: []string{"GreatSword", "material=Material7", "count=2"},
-			want:   spawnArgs{Type: "GreatSword", Count: 2, Mods: [4]string{"Material7", "", "", ""}},
+			want:   spawnArgs{Type: "GreatSword", Count: 2, Mods: [4]string{"", "Material7", "", ""}},
 		},
 		{
 			name:   "all slots",
 			tokens: []string{"GreatSword", "material=Material7", "quality=ArmorQuality1", "enchant1=Replenishment1", "enchant2=Lightning3"},
-			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"Material7", "ArmorQuality1", "Replenishment1", "Lightning3"}},
+			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"ArmorQuality1", "Material7", "Replenishment1", "Lightning3"}},
 		},
 		{
 			name:   "keys are case insensitive",
 			tokens: []string{"GreatSword", "MATERIAL=Material7", "QUALITY=ArmorQuality1"},
-			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"Material7", "ArmorQuality1", "", ""}},
+			want:   spawnArgs{Type: "GreatSword", Count: 1, Mods: [4]string{"ArmorQuality1", "Material7", "", ""}},
 		},
 		{
 			name:       "missing object name",
@@ -188,5 +190,100 @@ func TestParseSpawnArgs(t *testing.T) {
 				t.Errorf("parseSpawnArgs(%q) = %+v, want %+v", tt.tokens, got, tt.want)
 			}
 		})
+	}
+}
+
+// The parser must use the same slot order as server.ModifierInitData:
+// effectiveness, material, primary enchantment, secondary enchantment.
+func TestParseSpawnArgsEngineSlotOrder(t *testing.T) {
+	args, err := parseSpawnArgs([]string{
+		"GreatSword",
+		"material=Material7",
+		"quality=ArmorQuality1",
+		"enchant1=Replenishment1",
+		"enchant2=Lightning3",
+	})
+	if err != nil {
+		t.Fatalf("parseSpawnArgs: %v", err)
+	}
+	want := [4]string{"ArmorQuality1", "Material7", "Replenishment1", "Lightning3"}
+	if args.Mods != want {
+		t.Fatalf("Mods = %v, want %v (effectiveness, material, enchant1, enchant2)", args.Mods, want)
+	}
+}
+
+// spawnAttrsWithMods must replace only the requested slots and keep the item's
+// other defaults, including Field16.
+func TestSpawnAttrsWithMods(t *testing.T) {
+	base := server.ModifierInitData{
+		Modifiers: [4]*server.ModifierEff{
+			{Ind4: 0},
+			{Ind4: 1},
+			{Ind4: 2},
+			{Ind4: 3},
+		},
+		Field16: 42,
+	}
+	mods := [4]*server.ModifierEff{
+		{Ind4: 10},
+		nil,
+		{Ind4: 12},
+		nil,
+	}
+	got := spawnAttrsWithMods(base, mods)
+
+	if got.Field16 != base.Field16 {
+		t.Errorf("Field16 = %d, want %d", got.Field16, base.Field16)
+	}
+	if got.Modifiers[0] != mods[0] {
+		t.Errorf("Modifiers[0] = %p, want the requested modifier %p", got.Modifiers[0], mods[0])
+	}
+	if got.Modifiers[1] != base.Modifiers[1] {
+		t.Errorf("Modifiers[1] = %p, want the default modifier %p", got.Modifiers[1], base.Modifiers[1])
+	}
+	if got.Modifiers[2] != mods[2] {
+		t.Errorf("Modifiers[2] = %p, want the requested modifier %p", got.Modifiers[2], mods[2])
+	}
+	if got.Modifiers[3] != base.Modifiers[3] {
+		t.Errorf("Modifiers[3] = %p, want the default modifier %p", got.Modifiers[3], base.Modifiers[3])
+	}
+}
+
+// The parser's slots and the engine's property slots must line up:
+// 0 = quality/effectiveness, 1 = material, 2 = enchant1, 3 = enchant2.
+func TestSpawnModsUseEngineSlots(t *testing.T) {
+	args, err := parseSpawnArgs([]string{
+		"GreatSword",
+		"material=Material7",
+		"quality=ArmorQuality1",
+		"enchant1=Replenishment1",
+		"enchant2=Lightning3",
+	})
+	if err != nil {
+		t.Fatalf("parseSpawnArgs: %v", err)
+	}
+
+	// Stand-ins for the descriptors that resolveSpawnMods would return.
+	byName := map[string]*server.ModifierEff{
+		"ArmorQuality1":  {Ind4: 0},
+		"Material7":      {Ind4: 1},
+		"Replenishment1": {Ind4: 2},
+		"Lightning3":     {Ind4: 3},
+	}
+	var mods [4]*server.ModifierEff
+	for i, name := range args.Mods {
+		if name != "" {
+			mods[i] = byName[name]
+		}
+	}
+	got := spawnAttrsWithMods(server.ModifierInitData{}, mods)
+	want := [4]*server.ModifierEff{
+		byName["ArmorQuality1"],
+		byName["Material7"],
+		byName["Replenishment1"],
+		byName["Lightning3"],
+	}
+	if got.Modifiers != want {
+		t.Fatalf("Modifiers = %v, want [quality, material, enchant1, enchant2] = %v", got.Modifiers, want)
 	}
 }

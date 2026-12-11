@@ -13,8 +13,9 @@ import (
 type spawnArgs struct {
 	Type  string
 	Count int
-	// Mods holds modifier names by slot:
-	// 0 = material, 1 = quality/effectiveness, 2 = enchant1, 3 = enchant2.
+	// Mods holds modifier names by slot, in the same order as
+	// server.ModifierInitData: 0 = effectiveness/quality, 1 = material,
+	// 2 = enchant1, 3 = enchant2.
 	Mods [4]string
 }
 
@@ -55,16 +56,16 @@ func parseSpawnArgs(tokens []string) (spawnArgs, error) {
 				args.Count = n
 				countSet = true
 
-			case "material":
+			case "quality", "effectiveness":
 				if slotSet[0] {
-					return args, fmt.Errorf("material specified more than once")
+					return args, fmt.Errorf("quality specified more than once")
 				}
 				args.Mods[0] = val
 				slotSet[0] = true
 
-			case "quality", "effectiveness":
+			case "material":
 				if slotSet[1] {
-					return args, fmt.Errorf("quality specified more than once")
+					return args, fmt.Errorf("material specified more than once")
 				}
 				args.Mods[1] = val
 				slotSet[1] = true
@@ -128,6 +129,18 @@ func modsRequested(mods [4]*server.ModifierEff) bool {
 	return mods[0] != nil || mods[1] != nil || mods[2] != nil || mods[3] != nil
 }
 
+// spawnAttrsWithMods returns a copy of base with the requested modifier slots
+// replaced. Slots use the engine's ModifierInitData order: effectiveness,
+// material, primary enchantment, secondary enchantment.
+func spawnAttrsWithMods(base server.ModifierInitData, mods [4]*server.ModifierEff) server.ModifierInitData {
+	for i, m := range mods {
+		if m != nil {
+			base.Modifiers[i] = m
+		}
+	}
+	return base
+}
+
 func applySpawnMods(obj *server.Object, mods [4]*server.ModifierEff) error {
 	if obj == nil {
 		return nil
@@ -141,12 +154,7 @@ func applySpawnMods(obj *server.Object, mods [4]*server.ModifierEff) error {
 
 	// Preserve the item's default modifiers (some special items set defaults
 	// in their create callback) and override only the requested slots.
-	attrs := *obj.InitDataModifier()
-	for i, m := range mods {
-		if m != nil {
-			attrs.Modifiers[i] = m
-		}
-	}
+	attrs := spawnAttrsWithMods(*obj.InitDataModifier(), mods)
 
 	// This applies the attributes and sends the change to clients.
 	legacy.Nox_xxx_modifSetItemAttrs_4E4990(obj, &attrs)
