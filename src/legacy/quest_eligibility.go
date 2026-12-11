@@ -131,7 +131,10 @@ func questEligibilityModMask(off uintptr, m *server.ModifierEff, mask uint32, we
 	}
 	return mask&m.AllowArmor32 != 0 && mask&rewardWord(off+16) == 0
 }
-func questEligibilityMaterial(u *server.Object) bool {
+
+// Modifier slots follow server.ModifierInitData:
+// 0 = effectiveness, 1 = material, 2 = primary enchantment, 3 = secondary enchantment.
+func questEligibilityEffectiveness(u *server.Object) bool {
 	m := questEligibilityMods(u)[0]
 	if m == nil {
 		return true
@@ -144,7 +147,7 @@ func questEligibilityMaterial(u *server.Object) bool {
 	off := questEligibilityModRow(base, m)
 	return off != 0 && questEligibilityModMask(off, m, mask, weapon)
 }
-func questEligibilityQuality(u *server.Object) bool {
+func questEligibilityMaterial(u *server.Object) bool {
 	m := questEligibilityMods(u)[1]
 	if m == nil {
 		return true
@@ -197,7 +200,7 @@ func questEligibilityEffects(u *server.Object) bool {
 	return true
 }
 func questEligibilityModifiers(u *server.Object) bool {
-	return questEligibilityMaterial(u) && questEligibilityQuality(u) && questEligibilityEffects(u)
+	return questEligibilityEffectiveness(u) && questEligibilityMaterial(u) && questEligibilityEffects(u)
 }
 func questEligibilitySpecial(u *server.Object) bool {
 	cached := &questEligibilitySpecialMod
