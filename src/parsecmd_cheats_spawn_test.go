@@ -1,6 +1,7 @@
 package opennox
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -285,5 +286,124 @@ func TestSpawnModsUseEngineSlots(t *testing.T) {
 	}
 	if got.Modifiers != want {
 		t.Fatalf("Modifiers = %v, want [quality, material, enchant1, enchant2] = %v", got.Modifiers, want)
+	}
+}
+
+func TestSpawnModWarningsFor(t *testing.T) {
+	const (
+		weaponSword = 0x100
+		weaponAxe   = 0x1000
+		armorShirt  = 0x400
+		armorHelm   = 0x400000
+	)
+	tests := []struct {
+		name     string
+		itemMask uint32
+		armor    bool
+		names    [4]string
+		mods     [4]*server.ModifierEff
+		want     []spawnModWarning
+	}{
+		{
+			name:     "matching weapon mask",
+			itemMask: weaponSword,
+			names:    [4]string{"SwordQuality"},
+			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponSword}},
+		},
+		{
+			name:     "weapon mask mismatch",
+			itemMask: weaponSword,
+			names:    [4]string{"AxeQuality"},
+			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponAxe}},
+			want: []spawnModWarning{
+				{Slot: 0, Name: "AxeQuality", Reason: "not allowed for this weapon"},
+			},
+		},
+		{
+			name:     "matching armor mask",
+			itemMask: armorShirt,
+			armor:    true,
+			names:    [4]string{"", "ShirtMaterial"},
+			mods:     [4]*server.ModifierEff{nil, {AllowArmor32: armorShirt}},
+		},
+		{
+			name:     "armor mask mismatch",
+			itemMask: armorShirt,
+			armor:    true,
+			names:    [4]string{"", "HelmMaterial"},
+			mods:     [4]*server.ModifierEff{nil, {AllowArmor32: armorHelm}},
+			want: []spawnModWarning{
+				{Slot: 1, Name: "HelmMaterial", Reason: "not allowed for this armor"},
+			},
+		},
+		{
+			name:     "zero item mask is not warned",
+			itemMask: 0,
+			names:    [4]string{"AxeQuality"},
+			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponAxe}},
+		},
+		{
+			name:     "zero allow mask is not warned",
+			itemMask: weaponSword,
+			names:    [4]string{"Unknown"},
+			mods:     [4]*server.ModifierEff{{}},
+		},
+		{
+			name:     "primary enchant position matches",
+			itemMask: weaponSword,
+			names:    [4]string{"", "", "Fire3"},
+			mods:     [4]*server.ModifierEff{nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 1}},
+		},
+		{
+			name:     "primary enchant wrong position",
+			itemMask: weaponSword,
+			names:    [4]string{"", "", "Fire3"},
+			mods:     [4]*server.ModifierEff{nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 2}},
+			want: []spawnModWarning{
+				{Slot: 2, Name: "Fire3", Reason: "not allowed in this enchantment position"},
+			},
+		},
+		{
+			name:     "secondary enchant position matches",
+			itemMask: weaponSword,
+			names:    [4]string{"", "", "", "Fire3"},
+			mods:     [4]*server.ModifierEff{nil, nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 2}},
+		},
+		{
+			name:     "secondary enchant wrong position",
+			itemMask: weaponSword,
+			names:    [4]string{"", "", "", "Fire3"},
+			mods:     [4]*server.ModifierEff{nil, nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 1}},
+			want: []spawnModWarning{
+				{Slot: 3, Name: "Fire3", Reason: "not allowed in this enchantment position"},
+			},
+		},
+		{
+			name:     "zero position mask is not warned",
+			itemMask: weaponSword,
+			names:    [4]string{"", "", "Fire3"},
+			mods:     [4]*server.ModifierEff{nil, nil, {AllowWeapons28: weaponSword}},
+		},
+		{
+			name:     "UserColor is not warned",
+			itemMask: weaponSword,
+			names:    [4]string{"UserColor5", "usercolor7"},
+			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponAxe}, {AllowArmor32: armorHelm}},
+		},
+		{
+			name:     "UserColor is not warned for armor",
+			itemMask: armorShirt,
+			armor:    true,
+			names:    [4]string{"", "UserColor7"},
+			mods:     [4]*server.ModifierEff{nil, {AllowArmor32: armorHelm}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := spawnModWarningsFor(tt.itemMask, tt.armor, tt.names, tt.mods)
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("spawnModWarningsFor() = %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }

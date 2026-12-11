@@ -208,10 +208,11 @@ func init() {
 		Flags:  console.Server | console.Cheat,
 		Func:   noxCheatGoto,
 	})
+	// HelpID "spawnhelp" may override Help in localized game data; keep both in sync.
 	noxCmdCheat.Register(&console.Command{
 		Token:  "spawn",
 		HelpID: "spawnhelp",
-		Help:   "spawns an item or creature with a given name",
+		Help:   "spawns an item or creature: spawn <name> [count] [quality=NAME] [material=NAME] [enchant1=NAME] [enchant2=NAME]",
 		Flags:  console.Server | console.Cheat,
 		Func:   noxCheatSpawn,
 	})
@@ -600,6 +601,11 @@ func noxCheatSpawn(ctx context.Context, c *console.Console, tokens []string) boo
 	host := cheatHost(c)
 	if host == nil {
 		return true
+	}
+	if modsRequested(mods) {
+		for _, w := range spawnModWarnings(typ, args.Mods, mods) {
+			c.Printf(console.ColorLightYellow, "warning: modifier %q may not be valid for item %q in slot %d (%s)", w.Name, typ.ID(), w.Slot, w.Reason)
+		}
 	}
 	pos := host.Pos()
 	for i := 0; i < args.Count; i++ {

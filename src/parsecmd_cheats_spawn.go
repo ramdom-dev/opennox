@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/brutusmcforce/opennox/legacy"
+	"github.com/brutusmcforce/opennox/libs/object"
 	"github.com/brutusmcforce/opennox/server"
 )
 
@@ -127,6 +128,75 @@ func resolveSpawnMods(names [4]string) ([4]*server.ModifierEff, error) {
 
 func modsRequested(mods [4]*server.ModifierEff) bool {
 	return mods[0] != nil || mods[1] != nil || mods[2] != nil || mods[3] != nil
+}
+
+// spawnModWarning is an advisory warning about a modifier that may not fit the
+// item type or slot. The item is still spawned.
+type spawnModWarning struct {
+	Slot   int
+	Name   string
+	Reason string
+}
+
+// spawnModWarnings returns advisory warnings for modifiers that probably do
+// not fit the item type or slot. It never blocks spawning.
+func spawnModWarnings(typ *server.ObjectType, names [4]string, mods [4]*server.ModifierEff) []spawnModWarning {
+	if typ == nil {
+		return nil
+	}
+	// Only weapon-like and armor items have meaningful allow masks here.
+	// Flags also accept modifiers, but their masks do not fit this model.
+	if !typ.Class().HasAny(object.ClassWeapon | object.ClassWand | object.ClassArmor) {
+		return nil
+	}
+	armor := typ.Class().Has(object.ClassArmor)
+	var itemMask uint32
+	if armor {
+		itemMask = noxServer.Armor.Sub_415D10(int(typ.Ind()))
+	} else {
+		itemMask = noxServer.Weapons.Nox_xxx_ammoCheck_415880(int(typ.Ind()))
+	}
+	return spawnModWarningsFor(itemMask, armor, names, mods)
+}
+
+// spawnModWarningsFor is the pure part of spawnModWarnings, so it can be
+// tested with representative masks instead of live server state.
+func spawnModWarningsFor(itemMask uint32, armor bool, names [4]string, mods [4]*server.ModifierEff) []spawnModWarning {
+	var out []spawnModWarning
+	for slot, m := range mods {
+		if m == nil {
+			continue
+		}
+		name := names[slot]
+		if name == "" {
+			name = m.Name()
+		}
+		if isUserColorModifier(name) {
+			continue
+		}
+		if armor {
+			if itemMask != 0 && m.AllowArmor32 != 0 && itemMask&m.AllowArmor32 == 0 {
+				out = append(out, spawnModWarning{
+					Slot: slot, Name: name, Reason: "not allowed for this armor",
+				})
+			}
+		} else if itemMask != 0 && m.AllowWeapons28 != 0 && itemMask&m.AllowWeapons28 == 0 {
+			out = append(out, spawnModWarning{
+				Slot: slot, Name: name, Reason: "not allowed for this weapon",
+			})
+		}
+		if slot >= 2 && m.AllowPos36 != 0 && m.AllowPos36&(1<<uint(slot-2)) == 0 {
+			out = append(out, spawnModWarning{
+				Slot: slot, Name: name, Reason: "not allowed in this enchantment position",
+			})
+		}
+	}
+	return out
+}
+
+func isUserColorModifier(name string) bool {
+	const prefix = "UserColor"
+	return len(name) >= len(prefix) && strings.EqualFold(name[:len(prefix)], prefix)
 }
 
 // spawnAttrsWithMods returns a copy of base with the requested modifier slots
