@@ -568,6 +568,18 @@ func noxCheatTpTo(ctx context.Context, c *console.Console, tokens []string) bool
 	return true
 }
 
+// noxCheatSpawn creates an item or creature.
+//
+// For items with modifiers (weapons, armor, wands and flags), the extended form
+// accepts quality/effectiveness, material, enchant1 and enchant2 names. The
+// slots follow server.ModifierInitData. Unknown names and unsupported item
+// types are rejected before anything is spawned; modifiers that do not fit the
+// item or slot produce advisory warnings. Unspecified slots keep the item's
+// defaults. Spawned weapons, armor and wands get full durability, and wands get
+// full charges.
+//
+// Quest characters may drop items that are not quest-eligible when the
+// character is loaded, unless questanyitems is enabled.
 func noxCheatSpawn(ctx context.Context, c *console.Console, tokens []string) bool {
 	s := noxServer
 
@@ -617,6 +629,7 @@ func noxCheatSpawn(ctx context.Context, c *console.Console, tokens []string) boo
 			c.Printf(console.ColorLightRed, "%v", err)
 			continue
 		}
+		finishSpawnedItem(obj)
 	}
 	c.Printf(console.ColorLightYellow, "created %q at (%d, %d)", typ.ID(), int(pos.X), int(pos.Y))
 	return true

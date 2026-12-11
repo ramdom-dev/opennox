@@ -22,7 +22,9 @@ type spawnArgs struct {
 
 // parseSpawnArgs parses the arguments that follow the "spawn" console command.
 // It accepts the legacy "spawn <type> [count]" form and the extended
-// "spawn <type> [count] [key=value...]" form.
+// "spawn <type> [count] [quality=NAME] [material=NAME] [enchant1=NAME]
+// [enchant2=NAME]" form. "effectiveness" is an alias for "quality". A bare
+// integer or count=N sets the count; count defaults to 1.
 func parseSpawnArgs(tokens []string) (spawnArgs, error) {
 	var args spawnArgs
 	args.Count = 1
@@ -229,4 +231,25 @@ func applySpawnMods(obj *server.Object, mods [4]*server.ModifierEff) error {
 	// This applies the attributes and sends the change to clients.
 	legacy.Nox_xxx_modifSetItemAttrs_4E4990(obj, &attrs)
 	return nil
+}
+
+// finishSpawnedItem gives a freshly spawned item the state it needs to be
+// immediately usable: full durability for weapons, armor and wands, and full
+// charges for wands. Item creation already sets these for normal items; this is
+// a defensive final step for items whose create callback leaves them partial.
+func finishSpawnedItem(obj *server.Object) {
+	if obj == nil {
+		return
+	}
+	if obj.HealthData != nil && obj.Class().HasAny(object.ClassWeapon|object.ClassArmor|object.ClassWand) {
+		obj.HealthData.Cur = obj.HealthData.Max
+		// itemXferHealth keeps this in sync for items loaded from a save.
+		obj.HealthData.Field2 = obj.HealthData.Max
+	}
+	if obj.Class().Has(object.ClassWand) && obj.SubClass()&0x47f0000 != 0 {
+		if p := obj.UseDataWand(); p != nil {
+			p.Charges = p.MaxCharges
+			// Percent is intentionally left alone until its meaning is verified.
+		}
+	}
 }
