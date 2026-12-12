@@ -575,8 +575,8 @@ func noxCheatTpTo(ctx context.Context, c *console.Console, tokens []string) bool
 // slots follow server.ModifierInitData. Unknown names and unsupported item
 // types are rejected before anything is spawned; modifiers that do not fit the
 // item or slot produce advisory warnings. Unspecified slots keep the item's
-// defaults. Spawned weapons, armor and wands get full durability, and wands get
-// full charges.
+// defaults. Item creation gives weapons, armor and wands full durability, and
+// wands full charges.
 //
 // Quest characters may drop items that are not quest-eligible when the
 // character is loaded, unless questanyitems is enabled.
@@ -600,10 +600,11 @@ func noxCheatSpawn(ctx context.Context, c *console.Console, tokens []string) boo
 		c.Printf(console.ColorLightRed, "%v", err)
 		return true
 	}
+	hasMods := modsRequested(mods)
 
 	// If modifiers were requested, validate the type before spawning anything,
 	// so an unsupported item is not created without its modifiers.
-	if modsRequested(mods) {
+	if hasMods {
 		if !typ.Class().HasAny(itemClasses) || typ.InitDataSize == 0 {
 			c.Printf(console.ColorLightRed, "item %q does not support modifiers", typ.ID())
 			return true
@@ -614,7 +615,7 @@ func noxCheatSpawn(ctx context.Context, c *console.Console, tokens []string) boo
 	if host == nil {
 		return true
 	}
-	if modsRequested(mods) {
+	if hasMods {
 		for _, w := range spawnModWarnings(typ, args.Mods, mods) {
 			c.Printf(console.ColorLightYellow, "warning: modifier %q may not be valid for item %q in slot %d (%s)", w.Name, typ.ID(), w.Slot, w.Reason)
 		}
@@ -625,11 +626,12 @@ func noxCheatSpawn(ctx context.Context, c *console.Console, tokens []string) boo
 		if obj == nil {
 			continue
 		}
-		if err := applySpawnMods(obj, mods); err != nil {
-			c.Printf(console.ColorLightRed, "%v", err)
-			continue
+		if hasMods {
+			if err := applySpawnMods(obj, mods); err != nil {
+				c.Printf(console.ColorLightRed, "%v", err)
+				continue
+			}
 		}
-		finishSpawnedItem(obj)
 	}
 	c.Printf(console.ColorLightYellow, "created %q at (%d, %d)", typ.ID(), int(pos.X), int(pos.Y))
 	return true

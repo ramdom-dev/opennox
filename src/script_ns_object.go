@@ -575,7 +575,7 @@ func (obj nsObj) SetItemModifier(slot int, name string) bool {
 	}
 	var m *server.ModifierEff
 	if name != "" {
-		if m = obj.s.Modif.Nox_xxx_modifGetDescById413330(obj.s.Modif.Nox_xxx_modifGetIdByName413290(name)); m == nil {
+		if m = obj.s.Modif.ByName(name); m == nil {
 			return false
 		}
 	}

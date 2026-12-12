@@ -4,9 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"unsafe"
 
-	"github.com/brutusmcforce/opennox/libs/object"
 	"github.com/brutusmcforce/opennox/server"
 )
 
@@ -408,60 +406,4 @@ func TestSpawnModWarningsFor(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestFinishSpawnedItem(t *testing.T) {
-	t.Run("nil", func(t *testing.T) {
-		finishSpawnedItem(nil)
-	})
-	t.Run("weapon durability", func(t *testing.T) {
-		obj := &server.Object{
-			ObjClass:   object.ClassWeapon,
-			HealthData: &server.HealthData{Cur: 1, Field2: 1, Max: 100},
-		}
-		finishSpawnedItem(obj)
-		if obj.HealthData.Cur != 100 {
-			t.Errorf("Cur = %d, want 100", obj.HealthData.Cur)
-		}
-		if obj.HealthData.Field2 != 100 {
-			t.Errorf("Field2 = %d, want 100", obj.HealthData.Field2)
-		}
-	})
-	t.Run("armor durability", func(t *testing.T) {
-		obj := &server.Object{
-			ObjClass:   object.ClassArmor,
-			HealthData: &server.HealthData{Cur: 1, Max: 50},
-		}
-		finishSpawnedItem(obj)
-		if obj.HealthData.Cur != 50 {
-			t.Errorf("Cur = %d, want 50", obj.HealthData.Cur)
-		}
-	})
-	t.Run("wand durability and charges", func(t *testing.T) {
-		wand := &server.WandUseData{Charges: 1, MaxCharges: 10, Percent: 42}
-		obj := &server.Object{
-			ObjClass:    object.ClassWand,
-			ObjSubClass: 0x47f0000,
-			HealthData:  &server.HealthData{Cur: 1, Max: 20},
-		}
-		obj.UseData.Ptr = unsafe.Pointer(wand)
-		finishSpawnedItem(obj)
-		if obj.HealthData.Cur != 20 {
-			t.Errorf("Cur = %d, want 20", obj.HealthData.Cur)
-		}
-		if wand.Charges != 10 {
-			t.Errorf("Charges = %d, want 10", wand.Charges)
-		}
-		if wand.Percent != 42 {
-			t.Errorf("Percent = %d, want it unchanged at 42", wand.Percent)
-		}
-	})
-	t.Run("wand without wand use data", func(t *testing.T) {
-		obj := &server.Object{ObjClass: object.ClassWand}
-		finishSpawnedItem(obj) // must not call UseDataWand
-	})
-	t.Run("other item", func(t *testing.T) {
-		obj := &server.Object{ObjClass: object.ClassFood}
-		finishSpawnedItem(obj)
-	})
 }
