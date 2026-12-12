@@ -301,6 +301,7 @@ func TestSpawnModWarningsFor(t *testing.T) {
 		itemMask uint32
 		armor    bool
 		names    [4]string
+		kinds    [4]int
 		mods     [4]*server.ModifierEff
 		want     []spawnModWarning
 	}{
@@ -308,12 +309,14 @@ func TestSpawnModWarningsFor(t *testing.T) {
 			name:     "matching weapon mask",
 			itemMask: weaponSword,
 			names:    [4]string{"SwordQuality"},
+			kinds:    [4]int{modKindEffectiveness},
 			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponSword}},
 		},
 		{
 			name:     "weapon mask mismatch",
 			itemMask: weaponSword,
 			names:    [4]string{"AxeQuality"},
+			kinds:    [4]int{modKindEffectiveness},
 			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponAxe}},
 			want: []spawnModWarning{
 				{Slot: 0, Name: "AxeQuality", Reason: "not allowed for this weapon"},
@@ -324,6 +327,7 @@ func TestSpawnModWarningsFor(t *testing.T) {
 			itemMask: armorShirt,
 			armor:    true,
 			names:    [4]string{"", "ShirtMaterial"},
+			kinds:    [4]int{0, modKindMaterial},
 			mods:     [4]*server.ModifierEff{nil, {AllowArmor32: armorShirt}},
 		},
 		{
@@ -331,6 +335,7 @@ func TestSpawnModWarningsFor(t *testing.T) {
 			itemMask: armorShirt,
 			armor:    true,
 			names:    [4]string{"", "HelmMaterial"},
+			kinds:    [4]int{0, modKindMaterial},
 			mods:     [4]*server.ModifierEff{nil, {AllowArmor32: armorHelm}},
 			want: []spawnModWarning{
 				{Slot: 1, Name: "HelmMaterial", Reason: "not allowed for this armor"},
@@ -340,24 +345,28 @@ func TestSpawnModWarningsFor(t *testing.T) {
 			name:     "zero item mask is not warned",
 			itemMask: 0,
 			names:    [4]string{"AxeQuality"},
+			kinds:    [4]int{modKindEffectiveness},
 			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponAxe}},
 		},
 		{
 			name:     "zero allow mask is not warned",
 			itemMask: weaponSword,
 			names:    [4]string{"Unknown"},
+			kinds:    [4]int{modKindEffectiveness},
 			mods:     [4]*server.ModifierEff{{}},
 		},
 		{
 			name:     "primary enchant position matches",
 			itemMask: weaponSword,
 			names:    [4]string{"", "", "Fire3"},
+			kinds:    [4]int{0, 0, modKindEnchantment},
 			mods:     [4]*server.ModifierEff{nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 1}},
 		},
 		{
 			name:     "primary enchant wrong position",
 			itemMask: weaponSword,
 			names:    [4]string{"", "", "Fire3"},
+			kinds:    [4]int{0, 0, modKindEnchantment},
 			mods:     [4]*server.ModifierEff{nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 2}},
 			want: []spawnModWarning{
 				{Slot: 2, Name: "Fire3", Reason: "not allowed in this enchantment position"},
@@ -367,12 +376,14 @@ func TestSpawnModWarningsFor(t *testing.T) {
 			name:     "secondary enchant position matches",
 			itemMask: weaponSword,
 			names:    [4]string{"", "", "", "Fire3"},
+			kinds:    [4]int{0, 0, 0, modKindEnchantment},
 			mods:     [4]*server.ModifierEff{nil, nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 2}},
 		},
 		{
 			name:     "secondary enchant wrong position",
 			itemMask: weaponSword,
 			names:    [4]string{"", "", "", "Fire3"},
+			kinds:    [4]int{0, 0, 0, modKindEnchantment},
 			mods:     [4]*server.ModifierEff{nil, nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 1}},
 			want: []spawnModWarning{
 				{Slot: 3, Name: "Fire3", Reason: "not allowed in this enchantment position"},
@@ -382,12 +393,14 @@ func TestSpawnModWarningsFor(t *testing.T) {
 			name:     "zero position mask is not warned",
 			itemMask: weaponSword,
 			names:    [4]string{"", "", "Fire3"},
+			kinds:    [4]int{0, 0, modKindEnchantment},
 			mods:     [4]*server.ModifierEff{nil, nil, {AllowWeapons28: weaponSword}},
 		},
 		{
 			name:     "UserColor is not warned",
 			itemMask: weaponSword,
 			names:    [4]string{"UserColor5", "usercolor7"},
+			kinds:    [4]int{modKindEnchantment, modKindEnchantment},
 			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponAxe}, {AllowArmor32: armorHelm}},
 		},
 		{
@@ -395,12 +408,81 @@ func TestSpawnModWarningsFor(t *testing.T) {
 			itemMask: armorShirt,
 			armor:    true,
 			names:    [4]string{"", "UserColor7"},
+			kinds:    [4]int{0, modKindEnchantment},
 			mods:     [4]*server.ModifierEff{nil, {AllowArmor32: armorHelm}},
+		},
+		{
+			name:     "weapon-only modifier on armor",
+			itemMask: armorShirt,
+			armor:    true,
+			names:    [4]string{"AxeQuality"},
+			kinds:    [4]int{modKindEffectiveness},
+			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponAxe}},
+			want: []spawnModWarning{
+				{Slot: 0, Name: "AxeQuality", Reason: "only allowed on weapons"},
+			},
+		},
+		{
+			name:     "armor-only modifier on weapon",
+			itemMask: weaponSword,
+			names:    [4]string{"", "HelmMaterial"},
+			kinds:    [4]int{0, modKindMaterial},
+			mods:     [4]*server.ModifierEff{nil, {AllowArmor32: armorHelm}},
+			want: []spawnModWarning{
+				{Slot: 1, Name: "HelmMaterial", Reason: "only allowed on armor"},
+			},
+		},
+		{
+			name:     "material in quality slot",
+			itemMask: weaponSword,
+			names:    [4]string{"Material7"},
+			kinds:    [4]int{modKindMaterial},
+			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponSword}},
+			want: []spawnModWarning{
+				{Slot: 0, Name: "Material7", Reason: "expected an effectiveness/quality modifier"},
+			},
+		},
+		{
+			name:     "enchantment in material slot",
+			itemMask: weaponSword,
+			names:    [4]string{"", "Fire3"},
+			kinds:    [4]int{0, modKindEnchantment},
+			mods:     [4]*server.ModifierEff{nil, {AllowWeapons28: weaponSword}},
+			want: []spawnModWarning{
+				{Slot: 1, Name: "Fire3", Reason: "expected a material modifier"},
+			},
+		},
+		{
+			name:     "effectiveness in enchant slot",
+			itemMask: weaponSword,
+			names:    [4]string{"", "", "WeaponPower2"},
+			kinds:    [4]int{0, 0, modKindEffectiveness},
+			mods:     [4]*server.ModifierEff{nil, nil, {AllowWeapons28: weaponSword, AllowPos36: 1}},
+			want: []spawnModWarning{
+				{Slot: 2, Name: "WeaponPower2", Reason: "expected an enchantment modifier"},
+			},
+		},
+		{
+			name:     "zero masks do not hide a wrong type",
+			itemMask: weaponSword,
+			names:    [4]string{"Material7"},
+			kinds:    [4]int{modKindMaterial},
+			mods:     [4]*server.ModifierEff{{}},
+			want: []spawnModWarning{
+				{Slot: 0, Name: "Material7", Reason: "expected an effectiveness/quality modifier"},
+			},
+		},
+		{
+			name:     "unknown modifier kind is not warned",
+			itemMask: weaponSword,
+			names:    [4]string{"Mystery"},
+			kinds:    [4]int{-1},
+			mods:     [4]*server.ModifierEff{{AllowWeapons28: weaponSword}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := spawnModWarningsFor(tt.itemMask, tt.armor, tt.names, tt.mods)
+			got := spawnModWarningsFor(tt.itemMask, tt.armor, tt.names, tt.kinds, tt.mods)
 			if !slices.Equal(got, tt.want) {
 				t.Fatalf("spawnModWarningsFor() = %+v, want %+v", got, tt.want)
 			}

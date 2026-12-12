@@ -474,6 +474,22 @@ func (s *serverModifiers) ByName(name string) *ModifierEff {
 	return s.Nox_xxx_modifGetDescById413330(s.Nox_xxx_modifGetIdByName413290(name))
 }
 
+// TypeOf returns 0 for effectiveness/quality, 1 for material, 2 for
+// enchantment, or -1 if the modifier is not registered.
+func (s *serverModifiers) TypeOf(m *ModifierEff) int {
+	if m == nil {
+		return -1
+	}
+	for typ, head := range s.types {
+		for it := head; it != nil; it = it.next136 {
+			if it == m {
+				return typ
+			}
+		}
+	}
+	return -1
+}
+
 func (s *serverModifiers) Nox_xxx_getProjectileClassById413250(a1 int) *Modifier {
 	for it := s.Dword_5d4594_251600; it != nil; it = it.Next80 {
 		if it.TypeInd == uint32(a1) {

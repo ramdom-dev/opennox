@@ -610,6 +610,10 @@ func noxCheatSpawn(ctx context.Context, c *console.Console, tokens []string) boo
 			return true
 		}
 	}
+	if args.Count == 0 {
+		c.Printf(console.ColorLightYellow, "nothing spawned: count is 0")
+		return true
+	}
 
 	host := cheatHost(c)
 	if host == nil {

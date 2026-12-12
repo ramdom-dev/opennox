@@ -144,6 +144,13 @@ type spawnModWarning struct {
 // fit this model.
 const warnItemClasses = object.ClassWeapon | object.ClassWand | object.ClassArmor
 
+// Modifier kinds, matching serverModifiers.types.
+const (
+	modKindEffectiveness = 0 // effectiveness/quality
+	modKindMaterial      = 1
+	modKindEnchantment   = 2
+)
+
 // spawnModWarnings returns advisory warnings for modifiers that probably do
 // not fit the item type or slot. It never blocks spawning.
 func spawnModWarnings(typ *server.ObjectType, names [4]string, mods [4]*server.ModifierEff) []spawnModWarning {
@@ -160,12 +167,21 @@ func spawnModWarnings(typ *server.ObjectType, names [4]string, mods [4]*server.M
 	} else {
 		itemMask = noxServer.Weapons.Nox_xxx_ammoCheck_415880(int(typ.Ind()))
 	}
-	return spawnModWarningsFor(itemMask, armor, names, mods)
+	var kinds [4]int
+	for i := range kinds {
+		kinds[i] = -1
+	}
+	for i, m := range mods {
+		if m != nil {
+			kinds[i] = noxServer.Modif.TypeOf(m)
+		}
+	}
+	return spawnModWarningsFor(itemMask, armor, names, kinds, mods)
 }
 
 // spawnModWarningsFor is the pure part of spawnModWarnings, so it can be
 // tested with representative masks instead of live server state.
-func spawnModWarningsFor(itemMask uint32, armor bool, names [4]string, mods [4]*server.ModifierEff) []spawnModWarning {
+func spawnModWarningsFor(itemMask uint32, armor bool, names [4]string, kinds [4]int, mods [4]*server.ModifierEff) []spawnModWarning {
 	var out []spawnModWarning
 	for slot, m := range mods {
 		if m == nil {
@@ -178,16 +194,40 @@ func spawnModWarningsFor(itemMask uint32, armor bool, names [4]string, mods [4]*
 		if isUserColorModifier(name) {
 			continue
 		}
-		if armor {
-			if itemMask != 0 && m.AllowArmor32 != 0 && itemMask&m.AllowArmor32 == 0 {
-				out = append(out, spawnModWarning{
-					Slot: slot, Name: name, Reason: "not allowed for this armor",
-				})
-			}
-		} else if itemMask != 0 && m.AllowWeapons28 != 0 && itemMask&m.AllowWeapons28 == 0 {
+		expected := modKindEffectiveness
+		switch {
+		case slot == 1:
+			expected = modKindMaterial
+		case slot >= 2:
+			expected = modKindEnchantment
+		}
+		if kind := kinds[slot]; kind >= 0 && kind != expected {
 			out = append(out, spawnModWarning{
-				Slot: slot, Name: name, Reason: "not allowed for this weapon",
+				Slot: slot, Name: name, Reason: expectedModKindReason(expected),
 			})
+		}
+		if itemMask != 0 && (m.AllowArmor32 != 0 || m.AllowWeapons28 != 0) {
+			if armor {
+				if m.AllowArmor32 == 0 {
+					out = append(out, spawnModWarning{
+						Slot: slot, Name: name, Reason: "only allowed on weapons",
+					})
+				} else if itemMask&m.AllowArmor32 == 0 {
+					out = append(out, spawnModWarning{
+						Slot: slot, Name: name, Reason: "not allowed for this armor",
+					})
+				}
+			} else {
+				if m.AllowWeapons28 == 0 {
+					out = append(out, spawnModWarning{
+						Slot: slot, Name: name, Reason: "only allowed on armor",
+					})
+				} else if itemMask&m.AllowWeapons28 == 0 {
+					out = append(out, spawnModWarning{
+						Slot: slot, Name: name, Reason: "not allowed for this weapon",
+					})
+				}
+			}
 		}
 		if slot >= 2 && m.AllowPos36 != 0 && m.AllowPos36&(1<<uint(slot-2)) == 0 {
 			out = append(out, spawnModWarning{
@@ -196,6 +236,19 @@ func spawnModWarningsFor(itemMask uint32, armor bool, names [4]string, mods [4]*
 		}
 	}
 	return out
+}
+
+func expectedModKindReason(kind int) string {
+	switch kind {
+	case modKindEffectiveness:
+		return "expected an effectiveness/quality modifier"
+	case modKindMaterial:
+		return "expected a material modifier"
+	case modKindEnchantment:
+		return "expected an enchantment modifier"
+	default:
+		return "wrong modifier type for this slot"
+	}
 }
 
 func isUserColorModifier(name string) bool {
@@ -215,14 +268,11 @@ func spawnAttrsWithMods(base server.ModifierInitData, mods [4]*server.ModifierEf
 	return base
 }
 
+// applySpawnMods assumes obj is a non-nil item with modifiers requested and an
+// item class that supports modifiers. It still guards against missing InitData,
+// which would make the modifier write invalid.
 func applySpawnMods(obj *server.Object, mods [4]*server.ModifierEff) error {
-	if obj == nil {
-		return nil
-	}
-	if !modsRequested(mods) {
-		return nil
-	}
-	if !obj.Class().HasAny(itemClasses) || obj.InitData == nil {
+	if obj.InitData == nil {
 		return fmt.Errorf("item %q does not support modifiers", obj.String())
 	}
 
